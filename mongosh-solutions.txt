@@ -1,0 +1,261 @@
+
+ASSIGNMENT 8 - MONGODB SHELL SOLUTIONS 
+
+
+(TASK 1: Create explicit books collection with validation)
+
+db.createCollection("books", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["title"],
+      properties: {
+        _id: { bsonType: "objectId" },
+        title: {
+          bsonType: "string",
+          minLength: 1,
+          description: "Book title (required)"
+        },
+        author: { bsonType: "string" },
+        year: { bsonType: "int" },
+        genres: {
+          bsonType: "array",
+          items: { bsonType: "string" }
+        }
+      }
+    }
+  }
+})
+
+(TASK 2: Create implicit authors collection (insert first document))
+
+db.authors.insertOne({
+    name:"authors2",
+    nationality: "British2"
+})
+
+(TASK 3: Create capped logs collection (1MB, max 10000 docs))
+
+db.createCollection("logs", {
+  capped: true,
+  size: 1048576,
+  max: 10000
+})
+
+(TASK 4: Create index on books title field)
+
+db.books.createIndex({ title: 1 })
+
+(TASK 5: Insert single book)
+
+db.books.insertOne({
+  title: "1984",
+  author: "George Orwell",
+  year: 1949,
+  genres: ["Dystopian", "Science Fiction"]
+})
+
+(TASK 6: Batch insert multiple books)
+
+db.books.insertMany([
+  {
+    title: "Brave New World",
+    author: "Aldous Huxley",
+    year: 1932,
+    genres: ["Dystopian", "Science Fiction"]
+  },
+  {
+    title: "The Great Gatsby",
+    author: "F. Scott Fitzgerald",
+    year: 1925,
+    genres: ["Classic", "Fiction"]
+  },
+  {
+    title: "To Kill a Mockingbird",
+    author: "Harper Lee",
+    year: 1960,
+    genres: ["Classic", "Drama"]
+  },
+  {
+    title: "Moby Dick",
+    author: "Herman Melville",
+    year: 1851,
+    genres: ["Adventure", "Classic"]
+  },
+  {
+    title: "War and Peace",
+    author: "Leo Tolstoy",
+    year: 1869,
+    genres: ["Historical Fiction", "Philosophy"]
+  }
+])
+
+(TASK 7: Insert log into logs collection)
+
+db.logs.insertOne({
+  book_id: db.books.findOne({ title: "1984" })._id,
+  action: "borrowed",
+  timestamp: new Date()
+})
+
+(TASK 8: Update "Future" book year to 2022)
+
+db.books.insertOne({
+  title: "Future",
+  author: "George Orwell",
+  year: 2020,
+  genres: ["Science Fiction"]
+})
+
+db.books.updateOne(
+  { title: "Future" },
+  { $set: { year: 2022 } }
+)
+
+(TASK 9: Find book by title "Brave New World")
+
+db.books.findOne({ title: "Brave New World" })
+
+(TASK 10: Search books between years 1990-2010)
+
+db.books.find({
+  year: { $gte: 1990, $lte: 2010 }
+}).sort({ year: 1 })
+
+(TASK 11: Find books where genre includes "Science Fiction")
+
+db.books.find({
+  genres: "Science Fiction"
+}).toArray()
+
+(TASK 12: Skip first 2 books, limit to 3, sorted by year descending)
+
+db.books.find({})
+  .sort({ year: -1 })
+  .skip(2)
+  .limit(3)
+  .toArray()
+
+(TASK 13: Find books where year field is stored as integer)
+
+db.books.find({
+  year: { $type: "int" }
+}).toArray()
+
+(TASK 14: Find books excluding "Horror" or "Science Fiction" genres)
+
+db.books.find({
+  genres: { $nin: ["Horror", "Science Fiction"] }
+}).toArray()
+
+(TASK 15: Delete books published before 2000)
+
+db.books.deleteMany({
+  year: { $lt: 2000 }
+})
+
+(TASK 16: Aggregation - Filter books after 2000, sort descending, project fields)
+
+db.books.aggregate([
+  {
+    $match: {
+      year: { $gt: 2000 }
+    }
+  },
+  {
+    $sort: { year: -1 }
+  },
+  {
+    $project: {
+      title: 1,
+      author: 1,
+      year: 1,
+      genres: 1
+    }
+  }
+]).toArray()
+
+(TASK 17: Aggregation - Books after 2000, show only title, author, year)
+
+db.books.aggregate([
+  {
+    $match: {
+      year: { $gt: 2000 }
+    }
+  },
+  {
+    $project: {
+      _id: 0,
+      title: 1,
+      author: 1,
+      year: 1
+    }
+  }
+]).toArray()
+
+(TASK 18: Aggregation - Unwind genres array, group by genre)
+
+db.books.aggregate([
+  {
+    $unwind: {
+      path: "$genres",
+      preserveNullAndEmptyArrays: true
+    }
+  },
+  {
+    $group: {
+      _id: "$genres",
+      count: { $sum: 1 },
+      books: { $push: "$title" }
+    }
+  },
+  {
+    $sort: { count: -1 }
+  }
+]).toArray()
+
+(TASK 19: Aggregation - Lookup books with logs collection)
+
+db.books.aggregate([
+  {
+    $lookup: {
+      from: "logs",
+      localField: "_id",
+      foreignField: "book_id",
+      as: "activityLogs"
+    }
+  },
+  {
+    $project: {
+      title: 1,
+      author: 1,
+      year: 1,
+      genres: 1,
+      logsCount: { $size: "$activityLogs" },
+      activityLogs: 1
+    }
+  },
+  {
+    $sort: { year: 1 }
+  }
+]).toArray()
+
+(ADDITIONAL USEFUL COMMANDS)
+
+show collections
+
+db.books.countDocuments()
+
+db.books.find({}).pretty()
+
+db.books.find({}).limit(10).pretty()
+
+db.books.drop()
+
+db.dropDatabase()
+
+db.books.stats()
+
+db.books.getIndexes()
+
+db.books.dropIndex("title_1")
